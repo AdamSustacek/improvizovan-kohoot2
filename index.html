@@ -156,6 +156,7 @@ li .gain{font-size:.9rem;color:#2f8a23}
   border-radius:999px;padding:6px 16px 6px 6px;font-weight:800;animation:pop .3s ease both}
 .off{opacity:.4}
 .picks{top:auto;bottom:8px;right:12px;background:rgba(0,0,0,.35);border-radius:99px;padding:2px 12px;font-size:1rem}
+.ptext{margin:14px 0 0;text-align:center;font-size:clamp(1.1rem,5vw,1.5rem);line-height:1.35}
 .pads4{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:50vh;margin-top:14px}
 .pads4 button{border-radius:20px;background:var(--a);font-size:clamp(3rem,18vw,6rem);box-shadow:0 7px 0 rgba(0,0,0,.28);
   display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
@@ -2719,6 +2720,7 @@ function sendState(p) {
   const list = sorted();
   const m = { t: "state", phase: H.phase, q: H.index, name: p.name, color: p.color, score: p.score,
               place: list.findIndex(x => x.score === p.score) + 1, total: list.length };
+  if (H.phase === "question") m.text = QUESTIONS[H.index].q;   // text otázky i na telefony hráčů
   if (H.phase === "question") {
     m.answers = H.options.map(o => o.text);
     m.done = p.choice !== null;
@@ -2903,7 +2905,7 @@ function fail(text) {
   show("start");
 }
 
-function connect() {
+function connect(tries = 1) {
   P.peer?.destroy();
   const peer = P.peer = new Peer(peerOpts());
   P.seen = Date.now();
@@ -2917,8 +2919,10 @@ function connect() {
     fail(e.type === "peer-unavailable" ? "Hra s tímto PINem neběží." : "Nepodařilo se připojit (" + e.type + ").");
   });
   if (!P.joined) setTimeout(() => {
-    if (peer === P.peer && !P.joined) fail("Připojení trvá moc dlouho. Zkus jinou Wi-Fi nebo mobilní data.");
-  }, 15000);
+    if (peer !== P.peer || P.joined) return;
+    if (tries < 3) connect(tries + 1);   // zaseknuté spojení zkusíme navázat znovu
+    else fail("Připojení trvá moc dlouho. Zkus jinou Wi-Fi nebo mobilní data.");
+  }, 8000);
 }
 
 function screen(icon, title, text) {
@@ -2969,7 +2973,7 @@ function onState(m) {
     P.sent = -1;
     view = screen("🎲", "Jsi ve hře!", "Sleduj hlavní obrazovku, hostitel za chvíli začne.");
   }
-  $("player").replaceChildren(top, view);
+  $("player").replaceChildren(top, ...(m.text ? [el("h2", "ptext", m.text)] : []), view);
   if (!$("player").classList.contains("active")) show("player");
 }
 
